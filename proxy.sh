@@ -1,7 +1,7 @@
 #!/bin/sh
 SCRIPT_VERSION=${SCRIPT_VERSION:-v1.2.9-20261029}
 XRAY_VERSION=${XRAY_VERSION:-v26.3.27}
-SINGBOX_VERSION=${SINGBOX_VERSION:-v1.13.16}
+SINGBOX_VERSION=${SINGBOX_VERSION:-v1.14.4}
 PROXY_SCRIPT_URL=${PROXY_SCRIPT_URL:-https://raw.githubusercontent.com/zhonglianidc/proxy/main/proxy.sh}
 if [ -z "${PROXY_VISION_ARG_SET+x}" ]; then
 PROXY_VISION_ARG_SET=0
@@ -1338,6 +1338,13 @@ cat > "$HOME/agsbx/xr.json" <<EOF
   "log": {
   "loglevel": "none"
   },
+  "dns": {
+    "disableFallback": false,
+    "servers": [
+      {"address":"https+local://1.1.1.1/dns-query","timeoutMs":1000},
+      {"address":"https+local://8.8.8.8/dns-query","timeoutMs":2000}
+    ]
+  },
   "inbounds": [
 EOF
 insuuid
@@ -1570,6 +1577,19 @@ echo "=========启用Sing-box内核========="
 if [ ! -e "$HOME/agsbx/sing-box" ]; then
 upsingbox || return 1
 fi
+sb_dns_rules=
+sb_dns_final=dns-cloudflare
+sb_core_version=$("$HOME/agsbx/sing-box" version | awk 'NR==1 {print $3}')
+if printf '%s\n' "$sb_core_version" | awk -F. '$1 == 1 && $2 >= 14 {ok=1} END {exit !ok}'; then
+sb_dns_rules='"rules": [
+      {"action":"evaluate","server":"dns-cloudflare","timeout":"1s"},
+      {"match_response":true,"response_rcode":"NOERROR","action":"respond"},
+      {"match_response":true,"response_rcode":"NXDOMAIN","action":"respond"}
+    ],'
+sb_dns_final=dns-google
+else
+echo "当前 Sing-box 内核不支持 DNS 自动切换，仅启用 Cloudflare DoH。"
+fi
 cat > "$HOME/agsbx/sb.json" <<EOF
 {
 "log": {
@@ -1580,19 +1600,24 @@ cat > "$HOME/agsbx/sb.json" <<EOF
   "dns": {
     "servers": [
       {
-        "type": "udp",
+        "type": "https",
         "tag": "dns-cloudflare",
         "server": "1.1.1.1",
-        "server_port": 53
+        "server_port": 443,
+        "path": "/dns-query",
+        "tls": {"enabled": true, "server_name": "cloudflare-dns.com"}
       },
       {
-        "type": "udp",
+        "type": "https",
         "tag": "dns-google",
         "server": "8.8.8.8",
-        "server_port": 53
+        "server_port": 443,
+        "path": "/dns-query",
+        "tls": {"enabled": true, "server_name": "dns.google"}
       }
     ],
-    "final": "dns-cloudflare",
+    ${sb_dns_rules}
+    "final": "${sb_dns_final}",
     "strategy": "prefer_ipv4"
   },
   "inbounds": [
