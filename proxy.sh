@@ -1282,6 +1282,11 @@ rm -rf "$rt_probe_dir"
 [ "$rt_probe_code" = 204 ]
 }
 select_reality_domain(){
+if ! openssl s_client -help 2>&1 | grep -q -- '-tls1_3'; then
+echo "当前系统的 OpenSSL 不支持 TLS 1.3，无法检测 REALITY 候选域名，已停止安装。" >&2
+echo "请先备份数据，换用 Ubuntu 22.04 LTS 或 Debian 12（或更新版本），再重新运行脚本。" >&2
+return 1
+fi
 best_domain=""
 best_ms=""
 echo "正在检测 Reality 候选域名，请稍等..." >&2
@@ -2445,14 +2450,14 @@ server_ip=$(cat "$HOME/agsbx/server_ip.log")
 set_node_hostname
 sxname=$(cat "$HOME/agsbx/name" 2>/dev/null)
 xvvmcdnym=$(cat "$HOME/agsbx/cdnym" 2>/dev/null)
-clname_vl="${hostname}-Reality"
-clname_ss="${hostname}-SS"
-clname_vm="${hostname}-Vmess"
-clname_an="${hostname}-AnyTLS"
-clname_hy="${hostname}-Hysteria2"
-clname_tu="${hostname}-TUIC"
-clname_argo_tls="${hostname}-ArgoTLS"
-clname_argo="${hostname}-Argo"
+clname_vl="${server_ip}-Reality"
+clname_ss="${server_ip}-SS"
+clname_vm="${server_ip}-Vmess"
+clname_an="${server_ip}-AnyTLS"
+clname_hy="${server_ip}-Hysteria2"
+clname_tu="${server_ip}-TUIC"
+clname_argo_tls="${server_ip}-ArgoTLS"
+clname_argo="${server_ip}-Argo"
 echo "*********************************************************"
 echo "*********************************************************"
 echo "一键节点脚本生成"
@@ -3326,37 +3331,37 @@ proxies:
 $clxy
 
 proxy-groups:
-- { name: "节点选择", type: select, proxies: ["自动选择", $clgz_inline, DIRECT, REJECT] }
-- { name: "自动选择", type: url-test, proxies: [$clgz_inline], url: https://www.gstatic.com/generate_204, interval: 300, lazy: false, tolerance: 50 }
-- { name: "AI服务", type: select, proxies: ["节点选择", $clgz_inline, DIRECT, REJECT] }
-- { name: "油管视频", type: select, proxies: ["节点选择", $clgz_inline, DIRECT, REJECT] }
-- { name: "谷歌服务", type: select, proxies: ["节点选择", $clgz_inline, DIRECT, REJECT] }
-- { name: "GitHub", type: select, proxies: ["节点选择", $clgz_inline, DIRECT, REJECT] }
-- { name: "社交媒体", type: select, proxies: ["节点选择", $clgz_inline, DIRECT, REJECT] }
-- { name: "电报消息", type: select, proxies: ["节点选择", $clgz_inline, DIRECT, REJECT] }
-- { name: "私有网络", type: select, proxies: [DIRECT, "节点选择", $clgz_inline, REJECT] }
-- { name: "国内服务", type: select, proxies: [DIRECT, "节点选择", $clgz_inline, REJECT] }
-- { name: "非中国", type: select, proxies: ["节点选择", $clgz_inline, DIRECT, REJECT] }
-- { name: "漏网之鱼", type: select, proxies: ["节点选择", $clgz_inline, DIRECT, REJECT] }
+- { name: "Proxy", type: select, proxies: ["Auto", $clgz_inline, DIRECT, REJECT] }
+- { name: "Auto", type: url-test, proxies: [$clgz_inline], url: https://www.gstatic.com/generate_204, interval: 300, lazy: false, tolerance: 50 }
+- { name: "AI Services", type: select, proxies: ["Proxy", $clgz_inline, DIRECT, REJECT] }
+- { name: "YouTube", type: select, proxies: ["Proxy", $clgz_inline, DIRECT, REJECT] }
+- { name: "Google", type: select, proxies: ["Proxy", $clgz_inline, DIRECT, REJECT] }
+- { name: "GitHub", type: select, proxies: ["Proxy", $clgz_inline, DIRECT, REJECT] }
+- { name: "Social Media", type: select, proxies: ["Proxy", $clgz_inline, DIRECT, REJECT] }
+- { name: "Telegram", type: select, proxies: ["Proxy", $clgz_inline, DIRECT, REJECT] }
+- { name: "Private", type: select, proxies: [DIRECT, "Proxy", $clgz_inline, REJECT] }
+- { name: "China", type: select, proxies: [DIRECT, "Proxy", $clgz_inline, REJECT] }
+- { name: "Non-China", type: select, proxies: ["Proxy", $clgz_inline, DIRECT, REJECT] }
+- { name: "Fallback", type: select, proxies: ["Proxy", $clgz_inline, DIRECT, REJECT] }
 rules:
-  - RULE-SET,category-ai-!cn,AI服务
-  - RULE-SET,youtube,油管视频
-  - RULE-SET,google,谷歌服务
+  - RULE-SET,category-ai-!cn,AI Services
+  - RULE-SET,youtube,YouTube
+  - RULE-SET,google,Google
   - RULE-SET,github,GitHub
   - RULE-SET,gitlab,GitHub
-  - RULE-SET,facebook,社交媒体
-  - RULE-SET,instagram,社交媒体
-  - RULE-SET,twitter,社交媒体
-  - RULE-SET,tiktok,社交媒体
-  - RULE-SET,linkedin,社交媒体
-  - RULE-SET,telegram-ip,电报消息,no-resolve
-  - RULE-SET,private-ip,私有网络,no-resolve
-  - RULE-SET,geolocation-cn,国内服务
-  - RULE-SET,cn,国内服务
-  - RULE-SET,cn-ip,国内服务,no-resolve
-  - RULE-SET,geolocation-!cn,非中国
-  - RULE-SET,google-ip,谷歌服务,no-resolve
-  - MATCH,漏网之鱼
+  - RULE-SET,facebook,Social Media
+  - RULE-SET,instagram,Social Media
+  - RULE-SET,twitter,Social Media
+  - RULE-SET,tiktok,Social Media
+  - RULE-SET,linkedin,Social Media
+  - RULE-SET,telegram-ip,Telegram,no-resolve
+  - RULE-SET,private-ip,Private,no-resolve
+  - RULE-SET,geolocation-cn,China
+  - RULE-SET,cn,China
+  - RULE-SET,cn-ip,China,no-resolve
+  - RULE-SET,geolocation-!cn,Non-China
+  - RULE-SET,google-ip,Google,no-resolve
+  - MATCH,Fallback
 EOF
 echo "---------------------------------------------------------"
 echo "$argoshow"
